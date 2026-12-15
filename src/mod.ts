@@ -60,8 +60,9 @@ export interface Options {
   storageKey?: string;
   /**
    * Identifies the disclosure the visitor consented to. Bump it when the set
-   * of optional cookies changes and stored choices are discarded, so the
-   * visitor is asked again. Defaults to `"1"`.
+   * of optional cookies changes. A stored opt-in from an older version is
+   * discarded, so that visitor is asked again. A stored opt-out, or a choice
+   * to be asked again, is kept. Defaults to `"1"`.
    */
   version?: string;
   /** How long a stored choice stays valid, in days. Defaults to 180. */
@@ -108,16 +109,31 @@ export function getRecord(): ConsentRecord | null {
     const raw = localStorage.getItem(options.storageKey);
     if (!raw) return null;
     const record: Partial<ConsentRecord> = JSON.parse(raw);
-    const valid = (record.consent === "opted-in" ||
-      record.consent === "opted-out" || record.consent === "unchosen") &&
-      record.version === options.version &&
-      typeof record.at === "string" &&
-      Date.now() - Date.parse(record.at) < options.maxAgeDays * DAY_MS;
-    if (!valid) {
+    const consent = record.consent;
+    const at = record.at;
+    const version = record.version;
+    if (
+      (consent !== "opted-in" && consent !== "opted-out" &&
+        consent !== "unchosen") ||
+      typeof at !== "string" ||
+      typeof version !== "string" ||
+      Date.now() - Date.parse(at) >= options.maxAgeDays * DAY_MS
+    ) {
       localStorage.removeItem(options.storageKey);
       return null;
     }
-    return record as ConsentRecord;
+    if (version === options.version) return { consent, at, version };
+    if (consent === "opted-in") {
+      localStorage.removeItem(options.storageKey);
+      return null;
+    }
+    const kept: ConsentRecord = {
+      consent,
+      at,
+      version: options.version,
+    };
+    localStorage.setItem(options.storageKey, JSON.stringify(kept));
+    return kept;
   } catch {
     return null;
   }

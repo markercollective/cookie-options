@@ -65,9 +65,11 @@ In a plain `<script type="module">` on a page, import from
 | `setConsent("opted-in")`             | Stored; scripts load immediately            |
 | `setConsent("opted-out")`            | Stored; page reloads if scripts already ran |
 
-A stored choice is a record of `{ consent, at, version }`. It is discarded, and
-the visitor asked again, when its `version` differs from the current option or
-it is older than `maxAgeDays`.
+A stored choice is a record of `{ consent, at, version }`. It is discarded when
+it is older than `maxAgeDays`. When its `version` differs from the current
+option, an `opted-in` choice is discarded and the visitor is asked again. An
+`opted-out` choice, or a choice to be asked again, is kept and its `version` is
+updated.
 
 GPC is the browser's [Global Privacy Control](https://globalprivacycontrol.org/)
 signal, which several US states treat as a valid opt-out. An explicit stored
@@ -95,7 +97,8 @@ Returning `false` for `undefined` (a failed lookup) is the safe choice.
 - `init(options?)` – resolves the state and loads scripts if opted in.
   - `storageKey` – `localStorage` key, default `"cookie-options"`.
   - `version` – identifies the disclosure consented to; bump it when your
-    optional cookies change. Default `"1"`.
+    optional cookies change. A stored opt-in from an older version is discarded.
+    An opt-out is kept. Default `"1"`.
   - `maxAgeDays` – how long a stored choice stays valid. Default `180`.
   - `optInByDefault(geo)` (required) – given `{ country, region }` (or
     `undefined` if the lookup failed), return whether to default to opted in

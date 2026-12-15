@@ -213,11 +213,36 @@ Deno.test("a stored unchosen asks again even where the default is opt-in", async
   assertEquals(liveScripts(win).length, 0);
 });
 
-Deno.test("a stored choice for an older version is discarded", async () => {
-  const { win, calls } = setup({ stored: { version: "1" } });
+Deno.test("a stored opt-in for an older version is discarded", async () => {
+  const { win, calls } = setup({
+    stored: { consent: "opted-in", version: "1" },
+  });
   assertEquals(await init({ optInByDefault: US, version: "2" }), "unchosen");
   assertEquals(calls.fetch, 1);
   assertEquals(stored(win), null);
+});
+
+Deno.test("a stored opt-out for an older version is kept", async () => {
+  const { win, calls } = setup({
+    stored: { consent: "opted-out", version: "1" },
+    country: "US",
+  });
+  const at = stored(win)!.at;
+  assertEquals(await init({ optInByDefault: US, version: "2" }), "opted-out");
+  assertEquals(calls.fetch, 0);
+  assertEquals(gatedScripts(win), 3);
+  assertEquals(stored(win), { consent: "opted-out", at, version: "2" });
+});
+
+Deno.test("a stored unchosen for an older version is kept", async () => {
+  const { win, calls } = setup({
+    stored: { consent: "unchosen", version: "1" },
+    country: "US",
+  });
+  assertEquals(await init({ optInByDefault: US, version: "2" }), "unchosen");
+  assertEquals(calls.fetch, 0);
+  assertEquals(liveScripts(win).length, 0);
+  assertEquals(stored(win)?.version, "2");
 });
 
 Deno.test("an expired stored choice is discarded", async () => {
